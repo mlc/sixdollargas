@@ -4,17 +4,10 @@ import type {
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
 import { dynamo } from './aws';
-import { DateTimeFormatter, ZonedDateTime, ZoneId } from '@js-joda/core';
-import { Locale } from '@js-joda/locale';
 
 import { TableName } from './config';
 import { sha256 } from './hash';
-
-import '@js-joda/locale_en-us';
-
-const httpDateFormatter = DateTimeFormatter.ofPattern(
-  "eee, dd MMM yyyy HH:mm:ss 'GMT'"
-).withLocale(Locale.US);
+import formatDate from './httpDate';
 
 interface Item {
   date: string;
@@ -66,13 +59,9 @@ const getStats: APIGatewayProxyHandlerV2 =
       'x-consumed-capacity': String(capacity),
     };
     if (maxDate) {
-      const parsed = ZonedDateTime.parse(maxDate).withZoneSameInstant(
-        ZoneId.UTC
-      );
-      headers['last-modified'] = httpDateFormatter.format(
-        parsed.plusSeconds(1)
-      );
-      headers.expires = httpDateFormatter.format(parsed.plusDays(1));
+      const parsed = Temporal.Instant.from(maxDate);
+      headers['last-modified'] = formatDate(parsed.add({ seconds: 1 }));
+      headers.expires = formatDate(parsed.add({ hours: 24 }));
     }
     return {
       statusCode: 200,

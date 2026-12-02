@@ -6,11 +6,10 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import type { ScheduledHandler } from 'aws-lambda';
-import { convert, ZonedDateTime } from '@js-joda/core';
 import { sprintf } from 'sprintf-js';
 import { assertIsDocumentNode } from '@xmldom/is-dom-node';
 import { DOMParser, MIME_TYPE } from '@xmldom/xmldom';
-import { SelectedValue, useNamespaces } from 'xpath';
+import { type SelectSingleReturnType, useNamespaces } from 'xpath';
 import index from './index.html.ejs';
 import feed from './feed.atom.ejs';
 
@@ -65,7 +64,7 @@ const files: readonly FileDescription[] = [
   },
 ];
 
-const isAttr = (selectedValue: SelectedValue): selectedValue is Attr =>
+const isAttr = (selectedValue: SelectSingleReturnType): selectedValue is Attr =>
   selectedValue !== null &&
   typeof selectedValue === 'object' &&
   'value' in selectedValue;
@@ -156,14 +155,14 @@ const storeInDb = ({ now, price }: Locals): Promise<unknown> =>
   );
 
 export const main = async (): Promise<string> => {
-  const now = ZonedDateTime.now(TZ);
+  const now = Temporal.Now.zonedDateTimeISO(TZ);
 
   const [price, oldPrice] = await Promise.all([getPrice(), getOldPrice()]);
 
   const locals: Locals = {
-    now: now.withFixedOffsetZone().toString(),
+    now: now.toString({ fractionalSecondDigits: 3, timeZoneName: 'never' }),
     price,
-    Expires: convert(now.plusHours(24)).toDate(),
+    Expires: new Date(now.add({ hours: 24 }).epochMilliseconds),
   };
 
   const [op, message] =
